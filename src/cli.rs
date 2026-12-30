@@ -4,7 +4,7 @@ use clap::{ArgGroup, Parser};
 #[command(name = "mpkg", version, about = "macOS GitHub package manager")]
 #[command(group(
     ArgGroup::new("command")
-        .required(true)
+        .required(false)
         .args([
             "install",
             "uninstall",

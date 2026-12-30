@@ -4,6 +4,7 @@ mod installer;
 mod privilege;
 mod registry;
 mod security;
+mod tui;
 
 use anyhow::{bail, Result};
 use clap::Parser;
@@ -29,6 +30,9 @@ fn preprocess_args(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
 
 fn run() -> Result<()> {
     let original_args: Vec<OsString> = std::env::args_os().collect();
+    if original_args.len() == 1 {
+        return tui::run_tui();
+    }
     if privilege::needs_elevation(&original_args) && privilege::is_root() == false {
         privilege::elevate(&original_args)?;
     }
