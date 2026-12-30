@@ -1550,20 +1550,23 @@ def print_usage():
     )
 
 
-def main():
-
-    # --------------------------------------------------------
-    # Root check
-    # --------------------------------------------------------
-
+def elevate_if_needed():
+    """
+    Re-execute mpkg with sudo if not currently running as root.
+    Handles both PyInstaller frozen binaries and regular Python scripts.
+    """
     if os.geteuid() != 0:
+        print(f"{YELLOW}-> Root privileges required. Elevating with sudo...{RESET}")
+        try:
+            if getattr(sys, "frozen", False):
+                os.execvp("sudo", ["sudo", sys.argv[0]] + sys.argv[1:])
+            else:
+                os.execvp("sudo", ["sudo", sys.executable] + sys.argv)
+        except Exception as e:
+            print_error(f"Failed to elevate privileges with sudo: {e}")
 
-        print_error(
-            "mpkg requires root privileges. "
-            "Please run with 'sudo mpkg'."
-        )
 
-    init_system()
+def main():
 
     # --------------------------------------------------------
     # Arguments
@@ -1575,6 +1578,26 @@ def main():
         sys.exit(1)
 
     action = sys.argv[1]
+
+    # --------------------------------------------------------
+    # Read-only commands (no sudo required)
+    # --------------------------------------------------------
+
+    if action == "-l":
+        if not os.path.exists(DB_PATH):
+            print_header("Installed Packages")
+            print("No packages installed.")
+            return
+        list_packages()
+        return
+
+    # --------------------------------------------------------
+    # Root check & auto-elevation
+    # --------------------------------------------------------
+
+    elevate_if_needed()
+
+    init_system()
 
     # --------------------------------------------------------
     # Install
@@ -1634,14 +1657,6 @@ def main():
     elif action == "-cc":
 
         clean_cache()
-
-    # --------------------------------------------------------
-    # List
-    # --------------------------------------------------------
-
-    elif action == "-l":
-
-        list_packages()
 
     # --------------------------------------------------------
     # Clean
