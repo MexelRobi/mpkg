@@ -39,6 +39,11 @@ fn run() -> Result<()> {
         return Ok(());
     }
 
+    if cli.update_mpkg {
+        installer::update_mpkg()?;
+        return Ok(());
+    }
+
     registry::init_system()?;
 
     if let Some(repo) = cli.install {

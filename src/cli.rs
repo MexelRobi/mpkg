@@ -14,6 +14,7 @@ use clap::{ArgGroup, Parser};
             "clean",
             "install_root_biometric",
             "remove_root_biometric",
+            "update_mpkg",
         ])
 ))]
 pub struct Cli {
@@ -40,6 +41,9 @@ pub struct Cli {
 
     #[arg(long = "remove-root-biometric")]
     pub remove_root_biometric: bool,
+
+    #[arg(long = "update-mpkg")]
+    pub update_mpkg: bool,
 
     #[arg(long, requires = "install")]
     pub noclean: bool,

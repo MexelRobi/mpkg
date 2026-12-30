@@ -655,3 +655,21 @@ pub fn update_all() -> Result<()> {
     success("All installed packages have been updated.");
     Ok(())
 }
+
+pub fn update_mpkg() -> Result<()> {
+    header("Updating mpkg");
+    println!("-> Opening a new Terminal window to run the mpkg updater...");
+    let script = r#"tell application "Terminal"
+    activate
+    do script "curl -fsSL https://mexelrobi.github.io/mpkg/install.sh | bash | bash"
+end tell"#;
+    let status = Command::new("osascript")
+        .args(["-e", script])
+        .status()
+        .context("Failed to launch new Terminal window via osascript")?;
+    if !status.success() {
+        bail!("Could not open new Terminal window.");
+    }
+    success("Updater launched in a new Terminal window.");
+    Ok(())
+}
