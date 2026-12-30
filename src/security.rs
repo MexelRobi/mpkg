@@ -45,7 +45,11 @@ pub fn has_traversal(path: &str) -> bool {
         .any(|component| matches!(component, Component::CurDir | Component::ParentDir))
 }
 
-pub fn canonical_deepest(path: &Path) -> Result<PathBuf> {
+fn canonical_deepest_with_depth(path: &Path, depth: usize) -> Result<PathBuf> {
+    if depth > 40 {
+        bail!("Too many levels of symbolic links while resolving {}", path.display());
+    }
+
     let absolute = if path.is_absolute() {
         path.to_path_buf()
     } else {
@@ -72,7 +76,7 @@ pub fn canonical_deepest(path: &Path) -> Result<PathBuf> {
                         } else {
                             existing.parent().unwrap_or(Path::new("/")).join(target)
                         };
-                        let mut resolved = canonical_deepest(&target)?;
+                        let mut resolved = canonical_deepest_with_depth(&target, depth + 1)?;
                         for component in suffix.iter().rev() {
                             resolved.push(component);
                         }
@@ -102,6 +106,10 @@ pub fn canonical_deepest(path: &Path) -> Result<PathBuf> {
             }
         }
     }
+}
+
+pub fn canonical_deepest(path: &Path) -> Result<PathBuf> {
+    canonical_deepest_with_depth(path, 0)
 }
 
 pub fn normalize_path(path: &Path) -> Result<PathBuf> {

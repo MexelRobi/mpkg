@@ -34,7 +34,7 @@ pub fn elevate(args: &[OsString]) -> Result<()> {
         "-> Root privileges required. Elevating with sudo...".yellow()
     );
     let exe = std::env::current_exe()?;
-    let mut argv = vec![CString::new("sudo")?, CString::new("sudo")?];
+    let mut argv = vec![CString::new("sudo")?];
     argv.push(CString::new(exe.as_os_str().as_bytes())?);
     for arg in args.iter().skip(1) {
         argv.push(CString::new(arg.as_os_str().as_bytes())?);
