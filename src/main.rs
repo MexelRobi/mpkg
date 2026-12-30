@@ -21,6 +21,7 @@ fn preprocess_args(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
             Some("-clean") => OsString::from("--clean"),
             Some("-irb") => OsString::from("--install-root-biometric"),
             Some("-rrb") => OsString::from("--remove-root-biometric"),
+            Some("-um") => OsString::from("--update-mpkg"),
             _ => arg,
         })
         .collect()
