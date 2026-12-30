@@ -1,6 +1,6 @@
 [package]
 name = "mpkg"
-version = "1.2"
+version = "1.2.0"
 edition = "2021"
 description = "A production-ready macOS package manager for GitHub repositories"
 

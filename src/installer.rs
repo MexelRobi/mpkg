@@ -661,7 +661,7 @@ pub fn update_mpkg() -> Result<()> {
     println!("-> Opening a new Terminal window to run the mpkg updater...");
     let script = r#"tell application "Terminal"
     activate
-    do script "curl -fsSL https://mexelrobi.github.io/mpkg/install.sh | bash | bash"
+    do script "curl -fsSL https://mexelrobi.github.io/mpkg/install.sh | bash"
 end tell"#;
     let status = Command::new("osascript")
         .args(["-e", script])
