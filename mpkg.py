@@ -1548,6 +1548,47 @@ def print_usage():
     print(
         "  mpkg -clean"
     )
+    print(
+        "  mpkg -irb"
+    )
+
+
+def install_root_biometric():
+    """
+    Enable Touch ID for sudo on macOS (14 Sonoma and newer)
+    using /etc/pam.d/sudo_local.
+    """
+    print_header("Installing Root Biometric (Touch ID for sudo)")
+
+    template_path = "/etc/pam.d/sudo_local.template"
+    target_path = "/etc/pam.d/sudo_local"
+
+    if not os.path.exists(template_path):
+        print_error(
+            "Template '/etc/pam.d/sudo_local.template' not found. "
+            "This feature requires macOS 14 Sonoma or newer."
+        )
+
+    try:
+        with open(template_path, "r") as f:
+            content = f.read()
+
+        updated_content = content.replace(
+            "#auth       sufficient     pam_tid.so",
+            "auth       sufficient     pam_tid.so"
+        )
+
+        if updated_content == content:
+            updated_content = content.replace("#auth", "auth", 1)
+
+        with open(target_path, "w") as f:
+            f.write(updated_content)
+
+        os.chmod(target_path, 0o444)
+        print_success("Touch ID for sudo has been enabled (/etc/pam.d/sudo_local).")
+
+    except Exception as e:
+        print_error(f"Failed to configure Touch ID for sudo: {e}")
 
 
 def elevate_if_needed():
@@ -1559,7 +1600,8 @@ def elevate_if_needed():
         print(f"{YELLOW}-> Root privileges required. Elevating with sudo...{RESET}")
         try:
             if getattr(sys, "frozen", False):
-                os.execvp("sudo", ["sudo", sys.argv[0]] + sys.argv[1:])
+                exe_path = shutil.which(sys.argv[0]) or os.path.abspath(sys.argv[0])
+                os.execvp("sudo", ["sudo", exe_path] + sys.argv[1:])
             else:
                 os.execvp("sudo", ["sudo", sys.executable] + sys.argv)
         except Exception as e:
@@ -1665,6 +1707,13 @@ def main():
     elif action == "-clean":
 
         clean_all()
+
+    # --------------------------------------------------------
+    # Install Root Biometric
+    # --------------------------------------------------------
+
+    elif action in ("-irb", "--install-root-biometric"):
+        install_root_biometric()
 
     # --------------------------------------------------------
     # Unknown
