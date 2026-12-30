@@ -1,0 +1,70 @@
+mod biometric;
+mod cli;
+mod installer;
+mod privilege;
+mod registry;
+mod security;
+
+use anyhow::{bail, Result};
+use clap::Parser;
+use colored::Colorize;
+use std::ffi::OsString;
+use std::process;
+
+use cli::Cli;
+
+fn preprocess_args(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
+    args.into_iter()
+        .map(|arg| match arg.to_str() {
+            Some("-ua") => OsString::from("--update-all"),
+            Some("-cc") => OsString::from("--clear-cache"),
+            Some("-clean") => OsString::from("--clean"),
+            Some("-irb") => OsString::from("--install-root-biometric"),
+            Some("-rrb") => OsString::from("--remove-root-biometric"),
+            _ => arg,
+        })
+        .collect()
+}
+
+fn run() -> Result<()> {
+    let original_args: Vec<OsString> = std::env::args_os().collect();
+    if privilege::needs_elevation(&original_args) && privilege::is_root() == false {
+        privilege::elevate(&original_args)?;
+    }
+
+    let cli = Cli::parse_from(preprocess_args(original_args));
+
+    if cli.list {
+        installer::list_packages()?;
+        return Ok(());
+    }
+
+    registry::init_system()?;
+
+    if let Some(repo) = cli.install {
+        installer::install_package(&repo, cli.noclean)?;
+    } else if let Some(repo) = cli.uninstall {
+        installer::uninstall_package(&repo, false)?;
+    } else if cli.update_all {
+        installer::update_all()?;
+    } else if cli.clear_cache {
+        installer::clear_cache()?;
+    } else if cli.clean {
+        installer::clean_all()?;
+    } else if cli.install_root_biometric {
+        biometric::install_root_biometric()?;
+    } else if cli.remove_root_biometric {
+        biometric::remove_root_biometric()?;
+    } else {
+        bail!("No command specified.");
+    }
+
+    Ok(())
+}
+
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("{} {:#}", "ERROR:".red().bold(), error);
+        process::exit(1);
+    }
+}

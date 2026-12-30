@@ -2,3 +2,5 @@ build
 dist
 mpkg.spec
 .DS_Store
+/target/
+Cargo.lock
