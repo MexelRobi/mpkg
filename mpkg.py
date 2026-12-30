@@ -1551,6 +1551,9 @@ def print_usage():
     print(
         "  mpkg -irb"
     )
+    print(
+        "  mpkg -rrb"
+    )
 
 
 def install_root_biometric():
@@ -1589,6 +1592,25 @@ def install_root_biometric():
 
     except Exception as e:
         print_error(f"Failed to configure Touch ID for sudo: {e}")
+
+
+def remove_root_biometric():
+    """
+    Disable Touch ID for sudo on macOS by removing /etc/pam.d/sudo_local.
+    """
+    print_header("Removing Root Biometric (Touch ID for sudo)")
+
+    target_path = "/etc/pam.d/sudo_local"
+
+    if not os.path.exists(target_path):
+        print(f"{YELLOW}Touch ID for sudo is already disabled ({target_path} does not exist).{RESET}")
+        return
+
+    try:
+        os.remove(target_path)
+        print_success("Touch ID for sudo has been disabled (/etc/pam.d/sudo_local removed).")
+    except Exception as e:
+        print_error(f"Failed to remove Touch ID for sudo: {e}")
 
 
 def elevate_if_needed():
@@ -1714,6 +1736,13 @@ def main():
 
     elif action in ("-irb", "--install-root-biometric"):
         install_root_biometric()
+
+    # --------------------------------------------------------
+    # Remove Root Biometric
+    # --------------------------------------------------------
+
+    elif action in ("-rrb", "--remove-root-biometric"):
+        remove_root_biometric()
 
     # --------------------------------------------------------
     # Unknown
