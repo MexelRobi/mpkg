@@ -126,16 +126,19 @@ try:
         # 1.0
         # 1.1
         # 1.2
+        # 1.2.0
+        # 1.2.5
         # 2.0
         # 10.5
-        if re.fullmatch(r"\d+\.\d+", name):
+        if re.fullmatch(r"\d+\.\d+(?:\.\d+)?", name):
             versions.append(name)
 
     if not versions:
         sys.exit(1)
 
     def version_key(version):
-        return tuple(int(x) for x in version.split("."))
+        parts = [int(x) for x in version.split(".")]
+        return tuple(parts + [0] * (3 - len(parts)))
 
     latest = max(versions, key=version_key)
 
@@ -185,6 +188,53 @@ if [ -f "$INSTALL_PATH" ]; then
     echo "Installed version: ${INSTALLED_VERSION}"
     echo "Available version: ${LATEST_VERSION}"
     echo ""
+
+    INSTALLED_SEMVER=$(
+        printf '%s\n' "$INSTALLED_VERSION" |
+        python3 -c '
+import re
+import sys
+
+match = re.search(r"(?:^|\s)v?(\d+\.\d+(?:\.\d+)?)", sys.stdin.read())
+print(match.group(1) if match else "")
+'
+    )
+
+    if [ -n "$INSTALLED_SEMVER" ]; then
+        VERSION_COMPARISON=$(
+            printf '%s\n%s\n' "$INSTALLED_SEMVER" "$LATEST_VERSION" |
+            python3 -c '
+import sys
+
+def version_key(version):
+    parts = [int(x) for x in version.split(".")]
+    return tuple(parts + [0] * (3 - len(parts)))
+
+installed, available = sys.stdin.read().splitlines()
+installed_key = version_key(installed)
+available_key = version_key(available)
+
+if installed_key > available_key:
+    print("newer")
+elif installed_key == available_key:
+    print("equal")
+else:
+    print("older")
+'
+        )
+
+        case "$VERSION_COMPARISON" in
+            newer)
+                echo -e "${GREEN}Installed mpkg ${INSTALLED_SEMVER} is newer than available ${LATEST_VERSION}.${RESET}"
+                echo "No downgrade was performed."
+                exit 0
+                ;;
+            equal)
+                echo -e "${GREEN}mpkg ${INSTALLED_SEMVER} is already up to date.${RESET}"
+                exit 0
+                ;;
+        esac
+    fi
 
     ask "mpkg is already installed. Update it?"
 
