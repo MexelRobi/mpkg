@@ -47,7 +47,10 @@ pub fn has_traversal(path: &str) -> bool {
 
 fn canonical_deepest_with_depth(path: &Path, depth: usize) -> Result<PathBuf> {
     if depth > 40 {
-        bail!("Too many levels of symbolic links while resolving {}", path.display());
+        bail!(
+            "Too many levels of symbolic links while resolving {}",
+            path.display()
+        );
     }
 
     let absolute = if path.is_absolute() {

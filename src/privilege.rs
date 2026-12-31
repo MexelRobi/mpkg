@@ -36,7 +36,7 @@ pub fn elevate(args: &[OsString]) -> Result<()> {
     let exe = std::env::current_exe()?;
     let mut argv = vec![CString::new("sudo")?];
     argv.push(CString::new(exe.as_os_str().as_bytes())?);
-    for arg in args.iter().skip(1) {
+    for arg in args {
         argv.push(CString::new(arg.as_os_str().as_bytes())?);
     }
     let mut pointers: Vec<*const libc::c_char> = argv.iter().map(|arg| arg.as_ptr()).collect();

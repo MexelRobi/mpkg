@@ -35,7 +35,7 @@ fn run() -> Result<()> {
         return tui::run_tui();
     }
     if privilege::needs_elevation(&original_args) && privilege::is_root() == false {
-        privilege::elevate(&original_args)?;
+        privilege::elevate(&original_args[1..])?;
     }
 
     let cli = Cli::parse_from(preprocess_args(original_args));

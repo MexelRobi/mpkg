@@ -19,10 +19,7 @@ use std::{
     time::Duration,
 };
 
-use crate::{
-    biometric, installer, privilege, registry,
-    security::ASK_LIST,
-};
+use crate::{biometric, installer, privilege, registry, security::ASK_LIST};
 
 const TOUCH_ID_PATH: &str = "/etc/pam.d/sudo_local";
 
@@ -161,7 +158,10 @@ fn touch_id_on() -> bool {
 
 fn ask_list_path(path: &str) -> bool {
     ASK_LIST.iter().any(|prefix| {
-        path == *prefix || path.strip_prefix(prefix).is_some_and(|rest| rest.starts_with('/'))
+        path == *prefix
+            || path
+                .strip_prefix(prefix)
+                .is_some_and(|rest| rest.starts_with('/'))
     })
 }
 
@@ -176,11 +176,7 @@ fn draw(frame: &mut Frame<'_>, app: &App) {
         ])
         .split(area);
 
-    let root = if privilege::is_root() {
-        "ROOT"
-    } else {
-        "USER"
-    };
+    let root = if privilege::is_root() { "ROOT" } else { "USER" };
     let touch = if app.touch_id_on {
         "Touch ID: ON"
     } else {
@@ -217,11 +213,7 @@ fn draw(frame: &mut Frame<'_>, app: &App) {
     let items: Vec<ListItem<'_>> = filtered
         .iter()
         .map(|package| {
-            let badge = if package.noclean {
-                " [NO-CLEAN]"
-            } else {
-                ""
-            };
+            let badge = if package.noclean { " [NO-CLEAN]" } else { "" };
             ListItem::new(format!(
                 "{}{} ({} files)",
                 package.repo,
@@ -495,9 +487,7 @@ pub fn run_tui() -> Result<()> {
                 Modal::Uninstall => match key.code {
                     KeyCode::Esc => app.modal = None,
                     KeyCode::Enter => {
-                        let repo = app
-                            .selected_package()
-                            .map(|package| package.repo.clone());
+                        let repo = app.selected_package().map(|package| package.repo.clone());
                         app.modal = None;
                         if let Some(repo) = repo {
                             if let Err(error) = execute_action(
