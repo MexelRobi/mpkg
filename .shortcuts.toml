@@ -1,0 +1,3 @@
+[shortcuts]
+bc = "cargo build --release && ./target/release/mpkg --version"
+rb = "./target/release/mpkg"

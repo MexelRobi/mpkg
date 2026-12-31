@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Valid package repository example — mpkg</title>
+    <style>
+        body { margin: 0; background: #070e1f; color: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        main { width: min(900px, calc(100% - 40px)); margin: 60px auto; }
+        h1 { font-size: 42px; margin-bottom: 10px; }
+        h2 { margin-top: 45px; }
+        p, li { color: #8b949e; line-height: 1.7; }
+        a { color: #58a6ff; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        code { color: #79c0ff; font-family: "SFMono-Regular", Consolas, monospace; }
+        pre { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; overflow-x: auto; color: #e6edf3; }
+        .back { display: inline-block; margin-bottom: 25px; }
+    </style>
+</head>
+<body>
+<main>
+    <a class="back" href="index.html">← mpkg home</a>
+    <h1>Valid package repository example</h1>
+    <p>This repository contains one application, one command-line tool, one LaunchAgent plist, an optional post-install script, and optional package settings.</p>
+
+    <h2>Complete structure</h2>
+    <pre><code>example-package/
+├── mpkg/
+│   ├── Applications/
+│   │   └── Example.app/
+│   │       └── Contents/
+│   │           ├── Info.plist
+│   │           └── MacOS/
+│   │               └── example
+│   ├── usr/
+│   │   └── local/
+│   │       └── bin/
+│   │           └── example
+│   └── Library/
+│       └── LaunchAgents/
+│           └── com.example.example.plist
+├── mpkgexec
+└── mpkginfo</code></pre>
+
+    <h2>Target mapping</h2>
+    <ul>
+        <li><code>mpkg/Applications/Example.app/Contents/MacOS/example</code> → <code>/Applications/Example.app/Contents/MacOS/example</code></li>
+        <li><code>mpkg/Applications/Example.app/Contents/Info.plist</code> → <code>/Applications/Example.app/Contents/Info.plist</code></li>
+        <li><code>mpkg/usr/local/bin/example</code> → <code>/usr/local/bin/example</code></li>
+        <li><code>mpkg/Library/LaunchAgents/com.example.example.plist</code> → <code>/Library/LaunchAgents/com.example.example.plist</code></li>
+    </ul>
+
+    <h2>Minimal valid structure</h2>
+    <p>The smallest valid package repository only needs <code>mpkg/</code> with at least one regular file:</p>
+    <pre><code>minimal-package/
+└── mpkg/
+    └── usr/
+        └── local/
+            └── bin/
+                └── my-tool</code></pre>
+    <p><code>mpkgexec</code> and <code>mpkginfo</code> are optional. The file <code>my-tool</code> is installed as <code>/usr/local/bin/my-tool</code>.</p>
+
+    <h2>Example <code>mpkgexec</code></h2>
+    <pre><code>#!/bin/bash
+
+echo "Example package installed."</code></pre>
+    <p>Without <code>mpkginfo</code>, this file is automatically used as a post-install script. With the <code>mpkginfo</code> example below, it is explicitly configured as a post-install script.</p>
+
+    <h2>Example <code>mpkginfo</code></h2>
+    <pre><code>[script]
+name = "mpkgexec"
+run = "post"
+
+[[unavailable]]
+path = "usr/local/bin/example"
+recursive = false
+os_versions = ["15.0"]</code></pre>
+    <p>This configuration runs <code>mpkgexec</code> after deployment and skips <code>/usr/local/bin/example</code> on macOS 15.0.x. The path rule is optional; remove it if the command-line tool should be installed on every macOS version.</p>
+
+    <h2>Rules for a valid structure</h2>
+    <ul>
+        <li><code>mpkg/</code> must exist in the repository root.</li>
+        <li><code>mpkg/</code> must contain at least one regular file.</li>
+        <li>Files below <code>mpkg/</code> map to absolute paths below <code>/</code>.</li>
+        <li>Use normal relative paths without <code>..</code> or leading <code>/</code>.</li>
+        <li>Do not use symlinked files or symlinked directories.</li>
+        <li><code>mpkgexec</code> and <code>mpkginfo</code> belong beside <code>mpkg/</code>, not inside it.</li>
+        <li>A configured script name must exist in the repository root.</li>
+    </ul>
+
+    <p>Read <a href="mpkg.html"><code>mpkg/</code></a>, <a href="mpkgexec.html"><code>mpkgexec</code></a>, and <a href="mpkginfo.html"><code>mpkginfo</code></a> for the full rules.</p>
+</main>
+</body>
+</html>

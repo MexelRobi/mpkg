@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mpkg/ package directory — mpkg</title>
+    <style>
+        body { margin: 0; background: #070e1f; color: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        main { width: min(900px, calc(100% - 40px)); margin: 60px auto; }
+        h1 { font-size: 42px; margin-bottom: 10px; }
+        h2 { margin-top: 45px; }
+        p, li { color: #8b949e; line-height: 1.7; }
+        a { color: #58a6ff; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        code { color: #79c0ff; font-family: "SFMono-Regular", Consolas, monospace; }
+        pre { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; overflow-x: auto; color: #e6edf3; }
+        .back { display: inline-block; margin-bottom: 25px; }
+    </style>
+</head>
+<body>
+<main>
+    <a class="back" href="index.html">← mpkg home</a>
+    <h1><code>mpkg/</code> package directory</h1>
+    <p>A package repository must contain a directory named <code>mpkg/</code> in its repository root. Every file below this directory is copied to the corresponding absolute macOS path.</p>
+
+    <h2>Example</h2>
+    <pre><code>my-package/
+├── mpkg/
+│   ├── usr/
+│   │   └── local/
+│   │       └── bin/
+│   │           └── example
+│   └── Applications/
+│       └── Example.app/
+├── mpkgexec
+└── mpkginfo</code></pre>
+
+    <p>In this example, <code>mpkg/usr/local/bin/example</code> is installed as <code>/usr/local/bin/example</code>, and <code>mpkg/Applications/Example.app/</code> is installed recursively as <code>/Applications/Example.app/</code>.</p>
+
+    <h2>Path rules</h2>
+    <ul>
+        <li>Paths inside <code>mpkg/</code> are relative to the macOS root <code>/</code>.</li>
+        <li>Do not use <code>..</code>, absolute paths, or normalized path tricks.</li>
+        <li>Symlinked files and symlinked directories are rejected.</li>
+        <li>Blacklisted and unsafe target paths abort the installation.</li>
+        <li>Protected or sensitive target paths require explicit approval.</li>
+        <li>Conflicting target paths owned by another installed package abort the installation.</li>
+    </ul>
+
+    <h2>Files and directories</h2>
+    <p>Directories themselves are not registered. Files found recursively below <code>mpkg/</code> are deployed and recorded in the mpkg registry, so uninstall removes those files and cleans empty parent directories.</p>
+
+    <h2>Optional files beside <code>mpkg/</code></h2>
+    <ul>
+        <li><a href="mpkgexec.html"><code>mpkgexec</code></a>: optional install script.</li>
+        <li><a href="mpkginfo.html"><code>mpkginfo</code></a>: optional TOML settings.</li>
+    </ul>
+
+    <p>See a <a href="example.html">complete valid repository example</a>.</p>
+</main>
+</body>
+</html>

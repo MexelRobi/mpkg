@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mpkginfo package settings — mpkg</title>
+    <style>
+        body { margin: 0; background: #070e1f; color: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        main { width: min(900px, calc(100% - 40px)); margin: 60px auto; }
+        h1 { font-size: 42px; margin-bottom: 10px; }
+        h2 { margin-top: 45px; }
+        p, li { color: #8b949e; line-height: 1.7; }
+        a { color: #58a6ff; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        code { color: #79c0ff; font-family: "SFMono-Regular", Consolas, monospace; }
+        pre { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; overflow-x: auto; color: #e6edf3; }
+        .back { display: inline-block; margin-bottom: 25px; }
+    </style>
+</head>
+<body>
+<main>
+    <a class="back" href="index.html">← mpkg home</a>
+    <h1><code>mpkginfo</code> package settings</h1>
+    <p><code>mpkginfo</code> is an optional TOML file in the repository root, beside <code>mpkg/</code> and <code>mpkgexec</code>. Without it, the original <code>mpkgexec</code> post-install behavior remains unchanged.</p>
+
+    <h2>Script settings</h2>
+    <pre><code>[script]
+name = "my-install-script"
+run = "pre"</code></pre>
+    <ul>
+        <li><code>name</code>: script file in the repository root. Defaults to <code>mpkgexec</code>.</li>
+        <li><code>run</code>: <code>pre</code> or <code>post</code>. Defaults to <code>post</code>.</li>
+        <li><code>pre</code> runs before package files are deployed.</li>
+        <li><code>post</code> runs after package files are deployed.</li>
+    </ul>
+
+    <h2>OS-version unavailable paths</h2>
+    <pre><code>[[unavailable]]
+path = "usr/local/bin/example"
+recursive = true
+os_versions = ["15.0", "15.0.1"]</code></pre>
+    <ul>
+        <li><code>path</code>: relative to <code>mpkg/</code>.</li>
+        <li><code>recursive</code>: when true, descendants of the path are also skipped.</li>
+        <li><code>os_versions</code>: macOS versions that make the path unavailable.</li>
+        <li><code>15.0</code> matches every macOS 15.0.x version.</li>
+        <li><code>15.0.1</code> matches exactly macOS 15.0.1.</li>
+        <li>Matching paths are skipped with a warning during installation.</li>
+    </ul>
+
+    <h2>Validation</h2>
+    <p>Invalid TOML, invalid script modes or names, empty unavailable paths, missing OS-version entries, or invalid version strings abort the installation with an error.</p>
+</main>
+</body>
+</html>

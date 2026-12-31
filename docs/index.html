@@ -160,6 +160,24 @@
         font-size: 19px;
     }
 
+    .docs-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+    }
+
+    .doc-card {
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        padding: 25px;
+    }
+
+    .doc-card h3 {
+        margin-top: 0;
+        font-size: 19px;
+    }
+
     footer {
         border-top: 1px solid #30363d;
         padding: 30px 0;
@@ -186,6 +204,10 @@
         }
 
         .features {
+            grid-template-columns: 1fr;
+        }
+
+        .docs-grid {
             grid-template-columns: 1fr;
         }
 
@@ -328,6 +350,36 @@
 # <span class="hl-comment">Uninstall mpkg and delete installed packages that do not have the noclean flag</span>
 
 <span class="hl-sudo">sudo</span> <span class="hl-mpkg">mpkg</span> <span class="hl-flag-clean">-clean</span></code></pre>
+
+    </section>
+
+    <section>
+
+        <h2>Package documentation</h2>
+
+        <p>
+            Create a Git repository that contains the package directory and
+            optional install scripts described here:
+        </p>
+
+        <div class="docs-grid">
+            <div class="doc-card">
+                <h3><a href="mpkg.html"><code>mpkg/</code></a></h3>
+                <p>Package files and their target paths on macOS.</p>
+            </div>
+            <div class="doc-card">
+                <h3><a href="mpkgexec.html"><code>mpkgexec</code></a></h3>
+                <p>Optional post-install script and legacy behavior.</p>
+            </div>
+            <div class="doc-card">
+                <h3><a href="mpkginfo.html"><code>mpkginfo</code></a></h3>
+                <p>Optional TOML settings for scripts and OS-version rules.</p>
+            </div>
+            <div class="doc-card">
+                <h3><a href="example.html">Complete example</a></h3>
+                <p>A valid repository structure with package files and optional settings.</p>
+            </div>
+        </div>
 
     </section>
 

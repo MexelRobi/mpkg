@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>mpkgexec install script — mpkg</title>
+    <style>
+        body { margin: 0; background: #070e1f; color: #e6edf3; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+        main { width: min(900px, calc(100% - 40px)); margin: 60px auto; }
+        h1 { font-size: 42px; margin-bottom: 10px; }
+        h2 { margin-top: 45px; }
+        p, li { color: #8b949e; line-height: 1.7; }
+        a { color: #58a6ff; text-decoration: none; }
+        a:hover { text-decoration: underline; }
+        code { color: #79c0ff; font-family: "SFMono-Regular", Consolas, monospace; }
+        pre { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; overflow-x: auto; color: #e6edf3; }
+        .back { display: inline-block; margin-bottom: 25px; }
+    </style>
+</head>
+<body>
+<main>
+    <a class="back" href="index.html">← mpkg home</a>
+    <h1><code>mpkgexec</code> install script</h1>
+    <p><code>mpkgexec</code> is an optional executable script or program in the repository root. It is not part of <code>mpkg/</code>, so it is never copied to the macOS filesystem.</p>
+
+    <h2>Legacy behavior without <code>mpkginfo</code></h2>
+    <p>If <code>mpkginfo</code> does not exist, <code>mpkgexec</code> keeps the original behavior: it runs after all package files have been deployed. If it exits with an error, mpkg prints a warning and continues the installation.</p>
+
+    <h2>Configured behavior with <code>mpkginfo</code></h2>
+    <p>A <a href="mpkginfo.html"><code>mpkginfo</code></a> file can select a different script name and run it before or after deployment:</p>
+    <pre><code>[script]
+name = "my-install-script"
+run = "pre"</code></pre>
+    <ul>
+        <li><code>run = "pre"</code>: runs before any package files are deployed.</li>
+        <li><code>run = "post"</code>: runs after all package files are deployed.</li>
+        <li>If <code>name</code> is omitted, the script name defaults to <code>mpkgexec</code>.</li>
+        <li>If <code>run</code> is omitted, it defaults to <code>post</code>.</li>
+    </ul>
+
+    <h2>Failure behavior</h2>
+    <ul>
+        <li>A pre-install script that cannot run or exits with an error aborts the installation.</li>
+        <li>A post-install script that cannot run aborts the installation.</li>
+        <li>A post-install script that exits with an error prints a warning and the installation continues.</li>
+    </ul>
+
+    <h2>Script requirements</h2>
+    <ul>
+        <li>The script must be a regular file in the repository root.</li>
+        <li>Symlinks are rejected.</li>
+        <li>mpkg sets executable permissions before running it.</li>
+        <li>A configured script name must exist; otherwise installation aborts.</li>
+    </ul>
+</main>
+</body>
+</html>
