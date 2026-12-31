@@ -1,5 +1,6 @@
 use anyhow::{bail, Context, Result};
 use colored::Colorize;
+use serde::Deserialize;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -11,6 +12,142 @@ use crate::security::{
     canonical_deepest, check_path_security, is_same_or_inside, normalize_path, path_in_list,
     validate_package_rel_path, BLACKLIST, CACHE_DIR, DB_PATH, MPKG_DIR, MPKG_PROTECTED,
 };
+
+#[derive(Debug, Deserialize)]
+struct PackageInfo {
+    script: Option<ScriptInfo>,
+    #[serde(default)]
+    unavailable: Vec<UnavailableInfo>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ScriptInfo {
+    name: Option<String>,
+    run: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct UnavailableInfo {
+    path: String,
+    #[serde(default)]
+    recursive: bool,
+    #[serde(default)]
+    os_versions: Vec<String>,
+}
+
+#[derive(Debug)]
+struct ResolvedScript {
+    name: String,
+    run: String,
+    configured: bool,
+}
+
+fn validate_script_name(name: &str) -> Result<()> {
+    if name.is_empty() || name == "." || name == ".." || name.contains('/') || name.contains('\\') {
+        bail!("Invalid script name in mpkginfo: {name}");
+    }
+    Ok(())
+}
+
+fn validate_os_version(version: &str) -> Result<()> {
+    if version.is_empty()
+        || version
+            .split('.')
+            .any(|part| part.is_empty() || !part.chars().all(|c| c.is_ascii_digit()))
+    {
+        bail!("Invalid macOS version in mpkginfo: {version}");
+    }
+    Ok(())
+}
+
+fn load_package_info(target: &Path) -> Result<(ResolvedScript, Vec<UnavailableInfo>)> {
+    let info_path = target.join("mpkginfo");
+    if !info_path.exists() {
+        return Ok((
+            ResolvedScript {
+                name: "mpkgexec".to_string(),
+                run: "post".to_string(),
+                configured: false,
+            },
+            Vec::new(),
+        ));
+    }
+    if info_path.is_symlink() {
+        bail!("The 'mpkginfo' file must not be a symlink.");
+    }
+    let contents = fs::read_to_string(&info_path).context("Could not read mpkginfo")?;
+    let info: PackageInfo = toml::from_str(&contents).context("mpkginfo contains invalid TOML")?;
+    let script = match info.script {
+        Some(script) => {
+            let name = script.name.unwrap_or_else(|| "mpkgexec".to_string());
+            validate_script_name(&name)?;
+            let run = script.run.unwrap_or_else(|| "post".to_string());
+            if run != "pre" && run != "post" {
+                bail!("Invalid script run mode in mpkginfo: {run}");
+            }
+            ResolvedScript {
+                name,
+                run,
+                configured: true,
+            }
+        }
+        None => ResolvedScript {
+            name: "mpkgexec".to_string(),
+            run: "post".to_string(),
+            configured: false,
+        },
+    };
+    for unavailable in &info.unavailable {
+        if unavailable.path.is_empty() {
+            bail!("An unavailable path in mpkginfo cannot be empty.");
+        }
+        validate_package_rel_path(&unavailable.path)?;
+        if unavailable.os_versions.is_empty() {
+            bail!(
+                "Unavailable path '{}' must specify at least one os_versions entry.",
+                unavailable.path
+            );
+        }
+        for version in &unavailable.os_versions {
+            validate_os_version(version)?;
+        }
+    }
+    Ok((script, info.unavailable))
+}
+
+fn current_macos_version() -> Result<String> {
+    let output = Command::new("sw_vers")
+        .arg("-productVersion")
+        .output()
+        .context("Could not determine macOS version with sw_vers")?;
+    if !output.status.success() {
+        bail!("sw_vers could not determine the macOS version.");
+    }
+    let version = String::from_utf8(output.stdout)
+        .context("sw_vers returned a non-UTF-8 macOS version")?
+        .trim()
+        .to_string();
+    validate_os_version(&version)?;
+    Ok(version)
+}
+
+fn os_version_matches(current: &str, rule: &str) -> bool {
+    let current: Vec<_> = current.split('.').collect();
+    let rule: Vec<_> = rule.split('.').collect();
+    current
+        .iter()
+        .zip(rule.iter())
+        .all(|(current, rule)| current == rule)
+        && (rule.len() == 1 || rule.len() == 2 || current.len() == rule.len())
+}
+
+fn unavailable_path_matches(rel: &str, rule: &UnavailableInfo) -> bool {
+    if rule.recursive {
+        rel == rule.path || rel.starts_with(&format!("{}/", rule.path))
+    } else {
+        rel == rule.path
+    }
+}
 
 fn header(title: &str) {
     println!("{}", "=".repeat(60).cyan());
@@ -101,7 +238,11 @@ fn reject_symlink(entry: &DirEntry) -> Result<()> {
     Ok(())
 }
 
-fn analyze_package(source: &Path) -> Result<Vec<(PathBuf, PathBuf)>> {
+fn analyze_package(
+    source: &Path,
+    unavailable: &[UnavailableInfo],
+    macos_version: Option<&str>,
+) -> Result<Vec<(PathBuf, PathBuf)>> {
     let mut files = Vec::new();
     for entry in WalkDir::new(source).follow_links(false) {
         let entry = entry.with_context(|| {
@@ -117,6 +258,23 @@ fn analyze_package(source: &Path) -> Result<Vec<(PathBuf, PathBuf)>> {
             .to_string_lossy()
             .to_string();
         validate_package_rel_path(&rel)?;
+        if let Some(rule) = unavailable.iter().find(|rule| {
+            unavailable_path_matches(&rel, rule)
+                && macos_version.is_some_and(|current| {
+                    rule.os_versions
+                        .iter()
+                        .any(|v| os_version_matches(current, v))
+                })
+        }) {
+            println!(
+                "{} Skipped unavailable package path: {} (macOS {}, rule {})",
+                "WARNING:".yellow(),
+                rel,
+                macos_version.unwrap_or("unknown"),
+                rule.path
+            );
+            continue;
+        }
         let dest_lexical = Path::new("/").join(&rel);
         let dest = canonical_deepest(&dest_lexical)?;
         if !is_same_or_inside(&dest, Path::new("/"))? {
@@ -346,16 +504,25 @@ pub fn install_package(repo: &str, noclean: bool) -> Result<()> {
     if !source.is_dir() {
         bail!("The 'mpkg' directory was not found inside the repository.");
     }
-    let exec_script = target.join("mpkgexec");
-    if exec_script.is_symlink() {
-        bail!("The 'mpkgexec' file must not be a symlink.");
+    let (script, unavailable) = load_package_info(&target)?;
+    let script_path = target.join(&script.name);
+    if script_path.is_symlink() {
+        bail!("The '{}' file must not be a symlink.", script.name);
     }
-    let has_exec_script = exec_script.is_file();
+    let has_script = script_path.is_file();
+    if script.configured && !has_script {
+        bail!("Configured script '{}' was not found.", script.name);
+    }
+    let macos_version = if unavailable.is_empty() {
+        None
+    } else {
+        Some(current_macos_version()?)
+    };
     let git_dir = target.join(".git");
     if git_dir.exists() {
         fs::remove_dir_all(&git_dir)?;
     }
-    let files = analyze_package(&source)?;
+    let files = analyze_package(&source, &unavailable, macos_version.as_deref())?;
     if files.is_empty() {
         bail!("No files found inside the 'mpkg' directory.");
     }
@@ -385,8 +552,17 @@ pub fn install_package(repo: &str, noclean: bool) -> Result<()> {
             "Installation aborted because another installed package owns one or more target paths."
         );
     }
-    if has_exec_script {
-        println!("  {} mpkgexec (will run post-install)", "[SCRIPT]".blue());
+    if has_script {
+        println!(
+            "  {} {} (will run {})",
+            "[SCRIPT]".blue(),
+            script.name,
+            if script.run == "pre" {
+                "pre-install"
+            } else {
+                "post-install"
+            }
+        );
     }
     if requires_approval {
         println!(
@@ -416,6 +592,26 @@ pub fn install_package(repo: &str, noclean: bool) -> Result<()> {
     let mut installed = Vec::new();
     let mut backups = Vec::new();
     println!("\n{}", "-> Deploying package files...".blue());
+    if has_script && script.run == "pre" {
+        println!("-> Running pre-install script ({})...", script.name);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755))
+                .context("Could not chmod pre-install script")?;
+        }
+        strip_quarantine(&script_path);
+        match Command::new(&script_path).status() {
+            Ok(status) if status.success() => {
+                println!("-> Pre-install script finished successfully.")
+            }
+            Ok(status) => bail!(
+                "Pre-install script exited with an error (status {}).",
+                status
+            ),
+            Err(error) => bail!("Could not run pre-install script: {error}"),
+        }
+    }
     for (counter, (src, dest)) in files.iter().enumerate() {
         let (status, reason) = check_path_security(dest)?;
         if status == "BLOCKED" {
@@ -465,16 +661,16 @@ pub fn install_package(repo: &str, noclean: bool) -> Result<()> {
             );
         }
     }
-    if has_exec_script {
-        println!("-> Running post-install script (mpkgexec)...");
+    if has_script && script.run == "post" {
+        println!("-> Running post-install script ({})...", script.name);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&exec_script, fs::Permissions::from_mode(0o755))
+            fs::set_permissions(&script_path, fs::Permissions::from_mode(0o755))
                 .context("Could not chmod post-install script")?;
         }
-        strip_quarantine(&exec_script);
-        match Command::new(&exec_script).status() {
+        strip_quarantine(&script_path);
+        match Command::new(&script_path).status() {
             Ok(status) if status.success() => {
                 println!("-> Post-install script finished successfully.")
             }
@@ -672,4 +868,40 @@ end tell"#;
     }
     success("Updater launched in a new Terminal window.");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{os_version_matches, unavailable_path_matches, UnavailableInfo};
+
+    #[test]
+    fn macos_version_rules_match_prefix_or_exact() {
+        assert!(os_version_matches("15.0.1", "15"));
+        assert!(os_version_matches("15.0.1", "15.0"));
+        assert!(os_version_matches("15.0.1", "15.0.1"));
+        assert!(!os_version_matches("15.0.2", "15.0.1"));
+        assert!(!os_version_matches("15.1.0", "15.0"));
+    }
+
+    #[test]
+    fn unavailable_recursive_rule_matches_descendants_only_when_enabled() {
+        let exact = UnavailableInfo {
+            path: "usr/local/bin/example".to_string(),
+            recursive: false,
+            os_versions: vec!["15.0".to_string()],
+        };
+        let recursive = UnavailableInfo {
+            recursive: true,
+            ..exact.clone()
+        };
+        assert!(unavailable_path_matches("usr/local/bin/example", &exact));
+        assert!(!unavailable_path_matches(
+            "usr/local/bin/example/child",
+            &exact
+        ));
+        assert!(unavailable_path_matches(
+            "usr/local/bin/example/child",
+            &recursive
+        ));
+    }
 }
