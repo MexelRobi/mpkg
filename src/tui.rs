@@ -347,6 +347,7 @@ fn elevated_args(action: &str, repo: Option<&str>, noclean: bool) -> Vec<OsStrin
     if noclean {
         args.push(OsString::from("--noclean"));
     }
+    args.push(OsString::from("-rttui"));
     args
 }
 

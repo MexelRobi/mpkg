@@ -24,6 +24,7 @@ fn preprocess_args(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
             Some("-irb") => OsString::from("--install-root-biometric"),
             Some("-rrb") => OsString::from("--remove-root-biometric"),
             Some("-um") => OsString::from("--update-mpkg"),
+            Some("-rttui") => OsString::from("--return-to-tui"),
             _ => arg,
         })
         .collect()
@@ -72,12 +73,22 @@ fn run() -> Result<()> {
         bail!("No command specified.");
     }
 
+    if cli.return_to_tui {
+        tui::run_tui()?;
+    }
+
     Ok(())
 }
 
 fn main() {
+    let return_to_tui = std::env::args_os().any(|arg| arg == "-rttui");
     if let Err(error) = run() {
         eprintln!("{} {:#}", "ERROR:".red().bold(), error);
+        if return_to_tui {
+            if let Err(tui_error) = tui::run_tui() {
+                eprintln!("{} {:#}", "ERROR:".red().bold(), tui_error);
+            }
+        }
         process::exit(1);
     }
 }

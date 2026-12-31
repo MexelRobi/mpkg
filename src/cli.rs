@@ -49,6 +49,9 @@ pub struct Cli {
     #[arg(long = "update-mpkg")]
     pub update_mpkg: bool,
 
+    #[arg(long = "return-to-tui", hide = true)]
+    pub return_to_tui: bool,
+
     #[arg(long, requires = "install")]
     pub noclean: bool,
 }
