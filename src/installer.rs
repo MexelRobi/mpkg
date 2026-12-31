@@ -209,6 +209,21 @@ fn refresh_repo(repo: &str, target: &Path) -> Result<String> {
     git_head_commit(target)
 }
 
+fn update_check_cache_dir() -> Result<PathBuf> {
+    let path = if let Some(home) = std::env::var_os("HOME") {
+        PathBuf::from(home).join(".cache/mpkg/update-check")
+    } else {
+        std::env::temp_dir().join("mpkg-update-check")
+    };
+    fs::create_dir_all(&path).with_context(|| {
+        format!(
+            "Could not create update-check cache directory {}",
+            path.display()
+        )
+    })?;
+    Ok(path)
+}
+
 fn git_is_ancestor(target: &Path, ancestor: &str, descendant: &str) -> Result<Option<bool>> {
     let output = git_output(
         target,
@@ -271,9 +286,10 @@ pub fn check_for_updates() -> Result<()> {
         println!("No packages installed.");
         return Ok(());
     }
+    let update_cache = update_check_cache_dir()?;
     let mut errors = Vec::new();
     for (repo, entry) in &db {
-        let target = Path::new(CACHE_DIR).join(repo.replace('/', "_"));
+        let target = update_cache.join(repo.replace('/', "_"));
         let head = match refresh_repo(repo, &target) {
             Ok(head) => head,
             Err(error) => {
