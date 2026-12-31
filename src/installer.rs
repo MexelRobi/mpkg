@@ -123,12 +123,202 @@ fn current_macos_version() -> Result<String> {
     if !output.status.success() {
         bail!("sw_vers could not determine the macOS version.");
     }
+
     let version = String::from_utf8(output.stdout)
         .context("sw_vers returned a non-UTF-8 macOS version")?
         .trim()
         .to_string();
     validate_os_version(&version)?;
     Ok(version)
+}
+
+fn git_output(target: &Path, args: &[&str]) -> Result<std::process::Output> {
+    Command::new("git")
+        .arg("-C")
+        .arg(target)
+        .args(args)
+        .output()
+        .context("Failed to run git")
+}
+
+fn git_head_commit(target: &Path) -> Result<String> {
+    let output = git_output(target, &["rev-parse", "HEAD"])?;
+    if !output.status.success() {
+        bail!("Could not determine repository HEAD commit.");
+    }
+    let commit = String::from_utf8(output.stdout)
+        .context("git returned a non-UTF-8 commit hash")?
+        .trim()
+        .to_string();
+    if commit.is_empty() {
+        bail!("git returned an empty commit hash.");
+    }
+    Ok(commit)
+}
+
+fn clone_repo(repo: &str, target: &Path) -> Result<()> {
+    let url = format!("https://github.com/{repo}.git");
+    println!("-> Cloning repository from {url}...");
+    let status = Command::new("git")
+        .args(["clone", "--depth", "1"])
+        .arg(&url)
+        .arg(target)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .context("Failed to run git")?;
+    if !status.success() {
+        bail!("Failed to clone repository. Check the repository name or network connection.");
+    }
+    Ok(())
+}
+
+fn refresh_repo(repo: &str, target: &Path) -> Result<String> {
+    let git_dir = target.join(".git");
+    if target.exists() && git_dir.is_dir() {
+        let status = Command::new("git")
+            .args(["-C"])
+            .arg(target)
+            .args(["pull", "--ff-only", "--depth", "1"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .context("Failed to run git pull")?;
+        if status.success() {
+            return git_head_commit(target);
+        }
+        println!(
+            "{} Pull failed for {repo}; deleting cache and cloning fresh.",
+            "WARNING:".yellow()
+        );
+        fs::remove_dir_all(target).with_context(|| {
+            format!(
+                "Could not delete failed cache repository {}",
+                target.display()
+            )
+        })?;
+    } else if target.exists() {
+        println!(
+            "{} Cache repository for {repo} has no .git; deleting and cloning fresh.",
+            "WARNING:".yellow()
+        );
+        fs::remove_dir_all(target)
+            .with_context(|| format!("Could not delete cache repository {}", target.display()))?;
+    }
+    clone_repo(repo, target)?;
+    git_head_commit(target)
+}
+
+fn git_is_ancestor(target: &Path, ancestor: &str, descendant: &str) -> Result<Option<bool>> {
+    let output = git_output(
+        target,
+        &["merge-base", "--is-ancestor", ancestor, descendant],
+    )?;
+    match output.status.code() {
+        Some(0) => Ok(Some(true)),
+        Some(1) => Ok(Some(false)),
+        _ => bail!("git merge-base failed while comparing commits."),
+    }
+}
+
+fn relevant_change_since(
+    target: &Path,
+    saved: &str,
+    head: &str,
+    script_name: &str,
+) -> Result<bool> {
+    let fetch = Command::new("git")
+        .args(["-C"])
+        .arg(target)
+        .args(["fetch", "--depth", "1", "origin", saved])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .context("Failed to fetch saved commit")?;
+    if !fetch.success() {
+        return Ok(true);
+    }
+    if git_is_ancestor(target, saved, head)? == Some(false) {
+        if git_is_ancestor(target, head, saved)? == Some(true) {
+            return Ok(false);
+        }
+        return Ok(true);
+    }
+    let output = git_output(
+        target,
+        &[
+            "diff",
+            "--name-only",
+            saved,
+            head,
+            "--",
+            "mpkg",
+            "mpkginfo",
+            "mpkgexec",
+            script_name,
+        ],
+    )?;
+    if !output.status.success() {
+        bail!("Could not compare saved and remote commits.");
+    }
+    Ok(!output.stdout.is_empty())
+}
+
+pub fn check_for_updates() -> Result<()> {
+    header("Checking for Updates");
+    let db = registry::load_db()?;
+    if db.is_empty() {
+        println!("No packages installed.");
+        return Ok(());
+    }
+    let mut errors = Vec::new();
+    for (repo, entry) in &db {
+        let target = Path::new(CACHE_DIR).join(repo.replace('/', "_"));
+        let head = match refresh_repo(repo, &target) {
+            Ok(head) => head,
+            Err(error) => {
+                println!("{} Could not check {repo}: {error:#}", "ERROR:".red());
+                errors.push(format!("{repo}: {error:#}"));
+                continue;
+            }
+        };
+        let Some(saved) = entry.commit.as_deref() else {
+            println!(
+                "{} {repo}: update available (no saved commit hash)",
+                "UPDATE:".yellow()
+            );
+            continue;
+        };
+        if saved == head {
+            println!("{} {repo}: up to date ({head})", "OK:".green());
+            continue;
+        }
+        let script_name = match load_package_info(&target) {
+            Ok((script, _)) => script.name,
+            Err(error) => {
+                println!("{} Could not check {repo}: {error:#}", "ERROR:".red());
+                errors.push(format!("{repo}: {error:#}"));
+                continue;
+            }
+        };
+        match relevant_change_since(&target, saved, &head, &script_name) {
+            Ok(true) => println!(
+                "{} {repo}: update available ({saved} -> {head})",
+                "UPDATE:".yellow()
+            ),
+            Ok(false) => println!("{} {repo}: up to date ({head})", "OK:".green()),
+            Err(error) => {
+                println!("{} Could not check {repo}: {error:#}", "ERROR:".red());
+                errors.push(format!("{repo}: {error:#}"));
+            }
+        }
+    }
+    if errors.is_empty() {
+        success("Update check completed.");
+        Ok(())
+    } else {
+        bail!("Update check failed for {} package(s).", errors.len());
+    }
 }
 
 fn os_version_matches(current: &str, rule: &str) -> bool {
@@ -483,23 +673,12 @@ pub fn install_package(repo: &str, noclean: bool) -> Result<()> {
         if is_update { "Updating" } else { "Installing" }
     ));
 
-    let url = format!("https://github.com/{repo}.git");
     let target = Path::new(CACHE_DIR).join(repo.replace('/', "_"));
     if target.exists() {
         fs::remove_dir_all(&target)?;
     }
-    println!("-> Cloning repository from {url}...");
-    let status = Command::new("git")
-        .args(["clone", "--depth", "1"])
-        .arg(&url)
-        .arg(&target)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .context("Failed to run git")?;
-    if !status.success() {
-        bail!("Failed to clone repository. Check the repository name or network connection.");
-    }
+    clone_repo(&repo, &target)?;
+    let commit = git_head_commit(&target)?;
     let source = target.join("mpkg");
     if !source.is_dir() {
         bail!("The 'mpkg' directory was not found inside the repository.");
@@ -518,10 +697,6 @@ pub fn install_package(repo: &str, noclean: bool) -> Result<()> {
     } else {
         Some(current_macos_version()?)
     };
-    let git_dir = target.join(".git");
-    if git_dir.exists() {
-        fs::remove_dir_all(&git_dir)?;
-    }
     let files = analyze_package(&source, &unavailable, macos_version.as_deref())?;
     if files.is_empty() {
         bail!("No files found inside the 'mpkg' directory.");
@@ -689,6 +864,7 @@ pub fn install_package(repo: &str, noclean: bool) -> Result<()> {
                 .map(|path| path.to_string_lossy().to_string())
                 .collect(),
             noclean,
+            commit: Some(commit),
         },
     );
     registry::save_db(&db)?;

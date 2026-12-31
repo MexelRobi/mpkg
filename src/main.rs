@@ -19,6 +19,7 @@ fn preprocess_args(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
         .map(|arg| match arg.to_str() {
             Some("-ua") => OsString::from("--update-all"),
             Some("-cc") => OsString::from("--clear-cache"),
+            Some("-cfu") => OsString::from("--check-for-updates"),
             Some("-clean") => OsString::from("--clean"),
             Some("-irb") => OsString::from("--install-root-biometric"),
             Some("-rrb") => OsString::from("--remove-root-biometric"),
@@ -59,6 +60,8 @@ fn run() -> Result<()> {
         installer::update_all()?;
     } else if cli.clear_cache {
         installer::clear_cache()?;
+    } else if cli.check_for_updates {
+        installer::check_for_updates()?;
     } else if cli.clean {
         installer::clean_all()?;
     } else if cli.install_root_biometric {

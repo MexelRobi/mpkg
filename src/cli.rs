@@ -11,6 +11,7 @@ use clap::{ArgGroup, Parser};
             "update_all",
             "list",
             "clear_cache",
+            "check_for_updates",
             "clean",
             "install_root_biometric",
             "remove_root_biometric",
@@ -32,6 +33,9 @@ pub struct Cli {
 
     #[arg(long = "clear-cache")]
     pub clear_cache: bool,
+
+    #[arg(long = "check-for-updates")]
+    pub check_for_updates: bool,
 
     #[arg(long = "clean")]
     pub clean: bool,

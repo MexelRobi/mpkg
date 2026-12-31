@@ -12,6 +12,8 @@ pub struct PackageEntry {
     pub files: Vec<String>,
     #[serde(default)]
     pub noclean: bool,
+    #[serde(default)]
+    pub commit: Option<String>,
 }
 
 pub type Registry = HashMap<String, PackageEntry>;

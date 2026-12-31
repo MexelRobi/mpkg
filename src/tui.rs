@@ -275,7 +275,7 @@ fn draw(frame: &mut Frame<'_>, app: &App) {
     frame.render_widget(files, panes[1]);
 
     let footer = Paragraph::new(
-        "[i] Install  [u] Uninstall  [r] Reinstall  [a] Update all  [c] Clear cache  [b] Touch ID  [q]/Esc Quit  / Filter",
+        "[i] Install  [u] Uninstall  [r] Reinstall  [a] Update all  [f] Check updates  [c] Clear cache  [b] Touch ID  [q]/Esc Quit  / Filter",
     )
     .style(Style::default().fg(Color::Gray))
     .block(Block::default().borders(Borders::ALL).title(app.status.as_str()));
@@ -396,6 +396,9 @@ fn execute_action(
     repo: Option<&str>,
     noclean: bool,
 ) -> Result<()> {
+    if action == "-cfu" {
+        return suspend_and_run(terminal, installer::check_for_updates);
+    }
     if !privilege::is_root() {
         return run_elevated(guard, action, repo, noclean);
     }
@@ -555,6 +558,13 @@ pub fn run_tui() -> Result<()> {
                     execute_action(&mut terminal, &mut guard, &mut app, "-ua", None, false)
                 {
                     app.status = format!("Update all failed: {error:#}");
+                }
+            }
+            KeyCode::Char('f') => {
+                if let Err(error) =
+                    execute_action(&mut terminal, &mut guard, &mut app, "-cfu", None, false)
+                {
+                    app.status = format!("Check for updates failed: {error:#}");
                 }
             }
             KeyCode::Char('c') => {
